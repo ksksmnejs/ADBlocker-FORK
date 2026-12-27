@@ -59,6 +59,7 @@ import li.mercury.adblocker.core.model.ProxyPasswordUpdate
 import li.mercury.adblocker.core.model.ThemeMode
 import li.mercury.adblocker.core.model.UpdateInterval
 import li.mercury.adblocker.core.ui.AppSnackbarHost
+import li.mercury.adblocker.core.ui.CertificateRequestDialog
 import li.mercury.adblocker.core.ui.LocalCompactWindow
 import li.mercury.adblocker.core.ui.MaxContentWidth
 import li.mercury.adblocker.core.ui.MessageEffect
@@ -98,7 +99,6 @@ fun SettingsScreen(
         onShowSystemApps = viewModel::setShowSystemApps,
         onFilteringScope = viewModel::setFilteringScope,
         onUrlFiltering = viewModel::setUrlFiltering,
-        onForgetAllPins = viewModel::forgetAllPinned,
         onExportLogs = { logs.launch("adblocker-log.txt") },
         onExportBackup = { backupExport.launch("adblocker-backup.json") },
         onImportBackup = { backupImport.launch(arrayOf("application/json", "text/plain", "*/*")) },
@@ -108,7 +108,12 @@ fun SettingsScreen(
         onSaveProxy = viewModel::saveProxyConfig,
         modifier = modifier,
         onCosmetic = viewModel::setCosmetic,
-        onForgetPin = viewModel::forgetPinned,
+        pinnedActions = PinnedActions(
+            onForget = viewModel::forgetPinned,
+            onForgetAll = viewModel::forgetAllPinned,
+            onCertificateChange = viewModel::setCertificateAccepted,
+            onDismissCertificateRequest = viewModel::dismissCertificateRequest,
+        ),
         rootActions = RootActions(
             onRestart = viewModel::restartService,
             onTurnOnAgain = viewModel::turnOnAgain,
@@ -139,7 +144,6 @@ internal fun SettingsScreen(
     onWifiOnly: (Boolean) -> Unit,
     onShowSystemApps: (Boolean) -> Unit,
     onUrlFiltering: (Boolean) -> Unit,
-    onForgetAllPins: () -> Unit,
     onExportLogs: () -> Unit,
     modifier: Modifier = Modifier,
     onExportBackup: () -> Unit = {},
@@ -150,7 +154,7 @@ internal fun SettingsScreen(
     onSaveProxy: (ProxyConfig, ProxyPasswordUpdate) -> Unit = { _, _ -> },
     onFilteringScope: (FilteringScope) -> Unit = {},
     onCosmetic: (Boolean) -> Unit = {},
-    onForgetPin: (packageName: String, host: String?) -> Unit = { _, _ -> },
+    pinnedActions: PinnedActions = PinnedActions(),
     rootActions: RootActions = RootActions(),
     vpnActions: VpnActions = VpnActions(),
 ) {
@@ -161,10 +165,12 @@ internal fun SettingsScreen(
     val openCosmeticSecurity = { context.openLink(context.securityUrl()) }
     val data = state.userData
     val service = state.service
+    val pinnedShown = activeSheet == SettingsSheet.Pinned && !service.pinned.valueOrNull.isNullOrEmpty()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = { SettingsBar(scrollBehavior, onBack) },
-        snackbarHost = { AppSnackbarHost() },
+        // The sheet shows the messages while it covers this one.
+        snackbarHost = { if (!pinnedShown) AppSnackbarHost() },
     ) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().wrapContentWidth().widthIn(max = MaxContentWidth)
@@ -207,22 +213,21 @@ internal fun SettingsScreen(
             Spacer(Modifier.height(32.dp))
         }
     }
-    SettingsModalSheet(activeSheet, state, onForgetPin, onForgetAllPins, onSaveProxy) { activeSheet = null }
+    SettingsModalSheet(activeSheet, state, pinnedActions, onSaveProxy) { activeSheet = null }
 }
 
 @Composable
 private fun SettingsModalSheet(
     sheet: SettingsSheet?,
     state: SettingsUiState,
-    onForgetPin: (packageName: String, host: String?) -> Unit,
-    onForgetAllPins: () -> Unit,
+    pinnedActions: PinnedActions,
     onSaveProxy: (ProxyConfig, ProxyPasswordUpdate) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val service = state.service
     when (sheet) {
         SettingsSheet.Pinned -> service.pinned.valueOrNull?.takeIf { it.isNotEmpty() }?.let { pinned ->
-            PinnedSheet(pinned, service.pinnedLabels, onForget = onForgetPin, onForgetAll = onForgetAllPins, onDismiss = onDismiss)
+            PinnedSheet(pinned, service.pinnedLabels, service.certificates, pinnedActions, onDismiss)
         }
 
         SettingsSheet.Proxy -> service.proxyConfig.valueOrNull?.let { proxy ->
@@ -230,6 +235,9 @@ private fun SettingsModalSheet(
         }
 
         null -> Unit
+    }
+    service.certificateRequest?.let { request ->
+        CertificateRequestDialog(request, service.pinnedLabels[request.packageName] ?: request.packageName, pinnedActions.onDismissCertificateRequest)
     }
 }
 
