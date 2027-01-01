@@ -124,6 +124,36 @@ jobs:
           fi
           echo "::notice::APK signed with the pinned ksksmnejs key"
 
+      # A stale APK is indistinguishable from a broken fix on a phone: the
+      # old UI looks exactly like "nothing changed". Look inside the archive
+      # before publishing and fail the run if the fork's own code is absent.
+      - name: Verify the fork build is inside the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="out/adblocker-$TAG.apk.zip"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          if [ -x "$tools/aapt" ]; then
+            echo "=== APK identity ==="
+            "$tools/aapt" dump badging "$apk" \
+              | grep -E '^package:|sdkVersion|targetSdkVersion' || true
+          fi
+          # activityExportText is a top-level function in ActivityExport.kt,
+          # added by this fork. Its name survives in the dex string pool.
+          found=0
+          for d in $(unzip -Z1 "$apk" | grep -E '^classes.*[.]dex$'); do
+            if unzip -p "$apk" "$d" | grep -aq 'activityExportText'; then
+              found=1
+              echo "::notice::fork UI symbol activityExportText found in $d"
+              break
+            fi
+          done
+          if [ "$found" != 1 ]; then
+            echo "::error::the fork UI is NOT in this APK (no activityExportText in any dex)."
+            echo "::error::A stale build or an uncompiled :feature:activity:impl would show the old UI."
+            exit 1
+          fi
+
       - name: Publish the release
         if: inputs.publish
         env:
