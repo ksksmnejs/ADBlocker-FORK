@@ -125,32 +125,46 @@ jobs:
           echo "::notice::APK signed with the pinned ksksmnejs key"
 
       # A stale APK is indistinguishable from a broken fix on a phone: the
-      # old UI looks exactly like "nothing changed". Look inside the archive
-      # before publishing and fail the run if the fork's own code is absent.
+      # old UI looks exactly like "nothing changed". Release builds use R8
+      # (isMinifyEnabled = true), so Kotlin symbol names do not survive in
+      # classes*.dex. Verify the source in the checkout, then look for the
+      # original name in the R8 mapping and for the resource name in arsc.
       - name: Verify the fork build is inside the APK
         shell: bash
         run: |
           set -euo pipefail
           apk="out/adblocker-$TAG.apk.zip"
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          echo "=== checkout identity ==="
+          cat module/module.prop
+          base="android/feature/activity/impl/src/main/kotlin/li/mercury/adblocker/feature/activity/impl"
+          missing=()
+          for f in ActivityExport.kt ActivityScreen.kt CurrentRules.kt RequestViewModel.kt RuleDetail.kt; do
+            [ -f "$base/$f" ] || missing+=("$f")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::v2 UI sources missing from this checkout (probably a partial upload): ${missing[*]}"
+            exit 1
+          fi
+          echo "::notice::all 5 v2 UI sources present in the checkout"
           if [ -x "$tools/aapt" ]; then
             echo "=== APK identity ==="
             "$tools/aapt" dump badging "$apk" \
               | grep -E '^package:|sdkVersion|targetSdkVersion' || true
           fi
-          # activityExportText is a top-level function in ActivityExport.kt,
-          # added by this fork. Its name survives in the dex string pool.
-          found=0
-          for d in $(unzip -Z1 "$apk" | grep -E '^classes.*[.]dex$'); do
-            if unzip -p "$apk" "$d" | grep -aq 'activityExportText'; then
-              found=1
-              echo "::notice::fork UI symbol activityExportText found in $d"
-              break
-            fi
-          done
-          if [ "$found" != 1 ]; then
-            echo "::error::the fork UI is NOT in this APK (no activityExportText in any dex)."
-            echo "::error::A stale build or an uncompiled :feature:activity:impl would show the old UI."
+          evidence=0
+          mapping="out/adblocker-$TAG-mapping.txt"
+          if [ -f "$mapping" ] && grep -q 'activityExportText' "$mapping"; then
+            evidence=1
+            echo "::notice::fork UI symbol activityExportText found in the R8 mapping"
+          fi
+          if [ -x "$tools/aapt" ] && "$tools/aapt" dump resources "$apk" | grep -q 'feature_activity_export'; then
+            evidence=1
+            echo "::notice::fork UI resource feature_activity_export found in resources.arsc"
+          fi
+          if [ "$evidence" != 1 ]; then
+            echo "::error::no fork UI evidence in the R8 mapping or resources.arsc."
+            echo "::error:::feature:activity:impl was not rebuilt from this checkout."
             exit 1
           fi
 
