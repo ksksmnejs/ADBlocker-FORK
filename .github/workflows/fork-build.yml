@@ -1,0 +1,144 @@
+# Copyright (C) 2026 Mercury Li
+# SPDX-License-Identifier: GPL-3.0-only
+
+# A phone-only build for this fork: tap "Run workflow" in Actions, no computer
+# and no self-hosted device runner needed. The official release.yml keeps its
+# tag trigger and device checks; this one is independent of them.
+name: Fork signed build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, also the git tag (must start with v)'
+        required: true
+        default: 'v0.1.27-fix.1'
+      checks:
+        description: 'Run fmt, clippy and cargo test before building'
+        type: boolean
+        default: true
+      publish:
+        description: 'Publish the artifacts to Releases'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-signed-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.version }}
+      ADBLOCKER_SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      ADBLOCKER_SIGNING_KEY_ALIAS: ksksmnejs
+      ADBLOCKER_SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+    steps:
+      # Credentials are kept so the job can commit the version, push the tag
+      # and publish the release from a phone-triggered run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      # The key never enters the repository. It lives only in the
+      # SIGNING_KEYSTORE_BASE64 secret, as the PicoKey workflow allowed; here
+      # that secret is required rather than a fallback to a committed file.
+      - name: Decode and check the pinned signing key
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KS_B64:-}" ]; then
+            echo "::error::SIGNING_KEYSTORE_BASE64 is not set (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          ks="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KS_B64" | base64 -d > "$ks"
+          echo "::notice::keystore decoded from SIGNING_KEYSTORE_BASE64"
+          if [ "$(stat -c %s "$ks")" != "2290" ]; then
+            echo "::error::decoded keystore is not the pinned 2290-byte ksksmnejs.jks"
+            exit 1
+          fi
+          if [ -z "${ADBLOCKER_SIGNING_STORE_PASSWORD:-}" ] || [ -z "${ADBLOCKER_SIGNING_KEY_PASSWORD:-}" ]; then
+            echo "::error::set secrets SIGNING_STORE_PASSWORD and SIGNING_KEY_PASSWORD"
+            exit 1
+          fi
+          if ! keytool -list -keystore "$ks" -storepass "$ADBLOCKER_SIGNING_STORE_PASSWORD" -alias ksksmnejs >/dev/null 2>&1; then
+            echo "::error::keystore password or alias does not match (alias must be ksksmnejs)"
+            exit 1
+          fi
+          echo "ADBLOCKER_SIGNING_STORE_FILE=$ks" >> "$GITHUB_ENV"
+          echo "::notice::pinned key: alias ksksmnejs, SHA-256 6E:00:E5:40:07:3E:2A:B4:C2:99:0A:F0:BA:9A:F4:DA:00:E1:94:F2:CE:96:38:42:EC:29:85:F1:D2:F0:C2:2A"
+
+      - name: Check the source
+        if: inputs.checks
+        run: |
+          cargo fmt --all --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      # scripts/release.sh insists that the tag equals module.prop version,
+      # points at HEAD, and that the worktree is clean. Do all writing before
+      # the build, and keep the keystore outside the worktree.
+      - name: Pin version and push the tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" == v* && "$TAG" != */* ]] || { echo "::error::version must be a plain v-tag"; exit 1; }
+          sed -i "s/^version=.*/version=$TAG/" module/module.prop
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Release $TAG"
+          git tag -f "$TAG"
+          git push origin "HEAD:${GITHUB_REF_NAME}" "refs/tags/$TAG"
+
+      - name: Build the signed APK and source bundle
+        run: ./scripts/release.sh "$TAG"
+
+      # Match the certificate back out of the APK, as the PicoKey workflow
+      # did: a successful build with a wrong signature is worse than a failure.
+      - name: Verify the APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="out/adblocker-$TAG.apk.zip"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          got="$("$tools/apksigner" verify --print-certs "$apk" \
+            | sed -n 's/.*SHA-256 digest: *//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
+          want="6e00e540073e2ab4c2990af0ba9af4da00e194f2ce963842ec2985f1d2f0c22a"
+          if [ "$got" != "$want" ]; then
+            echo "::error::APK signature mismatch: got '${got:-none}', expected $want"
+            exit 1
+          fi
+          echo "::notice::APK signed with the pinned ksksmnejs key"
+
+      - name: Publish the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=(
+            "out/adblocker-$TAG.apk.zip"
+            "out/adblocker-$TAG.apk"
+            "out/adblocker-$TAG-source.tar.gz"
+            "out/adblocker-$TAG-SHA256SUMS"
+            "out/adblocker-$TAG-mapping.txt"
+          )
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "::notice::replaced the assets of the existing release"
+          else
+            gh release create "$TAG" "${files[@]}" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
+              --notes "Fork build with the new-session concurrency fix, signed with the pinned key."
+          fi

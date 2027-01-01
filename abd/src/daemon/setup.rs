@@ -82,14 +82,12 @@ pub(super) fn open(paths: &Paths, bpf: Option<xtbpf::XtBpf>) -> Result<Setup> {
     let accepting = tokio::spawn(accept_connections(v4, v6, move |stream| {
         let ctx = connection_ctx.clone();
         let mounts = connection_mounts.clone();
-        if !dispatch(&slots, stream, move |stream| {
-            handle_connection(ctx, mounts, stream)
-        }) {
-            connection_ctx
-                .services
-                .stats
-                .count(None, abd_engine::stats::Counter::Refused);
-        }
+        dispatch(
+            &slots,
+            connection_ctx.services.stats.clone(),
+            stream,
+            move |stream| handle_connection(ctx, mounts, stream),
+        );
     }));
     let starts_watcher = tokio::spawn(run_starts_watcher(
         default_roots(),
@@ -107,25 +105,38 @@ pub(super) fn open(paths: &Paths, bpf: Option<xtbpf::XtBpf>) -> Result<Setup> {
     })
 }
 
+/// Hands an accepted connection to `handle` once a place is free.
+///
+/// A burst of connections from a starting app waits briefly instead of
+/// being reset at once: TPROXY has already accepted it, so a reset makes
+/// the app fail a request that a short wait would have carried.
 fn dispatch<F>(
     slots: &Arc<Semaphore>,
+    stats: Arc<abd_engine::stats::Stats>,
     stream: TcpStream,
     handle: impl FnOnce(TcpStream) -> F + Send + 'static,
-) -> bool
-where
+) where
     F: Future<Output = ()> + Send,
 {
-    let Ok(slot) = slots.clone().try_acquire_owned() else {
-        // Match mitm's reset for refused connections. If setting linger
-        // fails, dropping the stream still closes it.
-        let _ = socket2::SockRef::from(&stream).set_linger(Some(Duration::ZERO));
-        return false;
-    };
+    let slots = slots.clone();
     tokio::spawn(async move {
-        let _slot = slot;
-        handle(stream).await;
+        let Ok(Ok(slot)) = tokio::time::timeout(
+            abd_engine::limits::SLOT_WAIT,
+            slots.acquire_owned(),
+        )
+        .await
+        else {
+            stats.count(None, abd_engine::stats::Counter::Refused);
+            // Match mitm's reset for refused connections. If setting
+            // linger fails, dropping the stream still closes it.
+            let _ = socket2::SockRef::from(&stream).set_linger(Some(Duration::ZERO));
+            return;
+        };
+        tokio::spawn(async move {
+            let _slot = slot;
+            handle(stream).await;
+        });
     });
-    true
 }
 
 async fn handle_connection(ctx: Arc<mitm::Ctx>, mounts: Arc<mounts::Mounts>, stream: TcpStream) {
@@ -385,32 +396,51 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn a_connection_without_a_dispatch_slot_is_reset_before_spawning() {
+    async fn a_connection_waits_for_a_dispatch_slot_instead_of_being_reset() {
         let slots = Arc::new(Semaphore::new(1));
         let held = slots.acquire().await.unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let mut app = TcpStream::connect(addr).await.unwrap();
         let (stream, _) = listener.accept().await.unwrap();
-        assert!(!dispatch(&slots, stream, |_| async {
-            panic!("at capacity")
-        }));
-        let read = tokio::time::timeout(Duration::from_secs(1), app.read_u8())
+        let (send, recv) = tokio::sync::oneshot::channel();
+        dispatch(
+            &slots,
+            Arc::new(abd_engine::stats::Stats::default()),
+            stream,
+            |_| async { send.send(()).unwrap() },
+        );
+        // No reset while the connection waits for a place.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), app.read_u8())
+                .await
+                .is_err()
+        );
+        drop(held);
+        recv.await.unwrap();
+        let _reused = slots.acquire().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_connection_that_never_gets_a_slot_is_reset() {
+        let slots = Arc::new(Semaphore::new(1));
+        let _held = slots.acquire().await.unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mut app = TcpStream::connect(addr).await.unwrap();
+        let (stream, _) = listener.accept().await.unwrap();
+        dispatch(
+            &slots,
+            Arc::new(abd_engine::stats::Stats::default()),
+            stream,
+            |_| async { panic!("at capacity") },
+        );
+        let read = tokio::time::timeout(Duration::from_secs(2), app.read_u8())
             .await
             .unwrap();
         assert_eq!(
             read.unwrap_err().kind(),
             std::io::ErrorKind::ConnectionReset
         );
-
-        drop(held);
-        let _app = TcpStream::connect(addr).await.unwrap();
-        let (stream, _) = listener.accept().await.unwrap();
-        let (send, recv) = tokio::sync::oneshot::channel();
-        assert!(dispatch(&slots, stream, |_| async {
-            send.send(()).unwrap()
-        }));
-        recv.await.unwrap();
-        let _reused = slots.acquire().await.unwrap();
     }
 }

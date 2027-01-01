@@ -603,8 +603,10 @@ pub async fn handle(ctx: Arc<Ctx>, app: TcpStream, origin: Option<Origin>) -> Re
         refuse(&ctx, &app);
         return Ok(());
     };
-    // Held until the connection ends.
-    let Some(_slot) = ctx.services.limits.take(origin.uid) else {
+    // Held until the connection ends. A burst of new connections from an
+    // app that just started waits briefly instead of being reset at once:
+    // TPROXY has already accepted them.
+    let Some(_slot) = ctx.services.limits.take_waiting(origin.uid).await else {
         refuse(&ctx, &app);
         return Ok(());
     };

@@ -23,9 +23,16 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tokio::sync::Notify;
 
 /// The most connections carried at a time, descriptors allowing.
 const MAX: usize = 4096;
+/// How long a connection waits for a place before it is reset, so that a
+/// burst of new connections from a starting app is absorbed rather than
+/// refused at once. TPROXY has already accepted them.
+pub const SLOT_WAIT: Duration = Duration::from_millis(750);
 /// The descriptors one connection may hold: its two sockets, and the two
 /// pipes between them when it is handed on (`relay.rs`).
 const EACH: usize = 6;
@@ -138,6 +145,8 @@ pub struct Limits {
     max_each: usize,
     /// The connections carried, by UID. Their sum is at most `max`.
     carried: Mutex<(usize, HashMap<u32, usize>)>,
+    /// Woken when a place is given back.
+    freed: Notify,
 }
 
 /// A place among the connections carried, given back when dropped.
@@ -162,6 +171,7 @@ impl Limits {
             max,
             max_each: max.div_ceil(2),
             carried: Mutex::default(),
+            freed: Notify::new(),
         })
     }
 
@@ -170,6 +180,26 @@ impl Limits {
     }
 
     /// A place for a connection of `uid`, if there is one.
+    /// A place for a connection of `uid`, waiting briefly while a burst
+    /// of connections from an app that just started drains. `None` when the
+    /// wait is over and there is still no place.
+    pub async fn take_waiting(self: &Arc<Self>, uid: u32) -> Option<Slot> {
+        let deadline = tokio::time::Instant::now() + SLOT_WAIT;
+        loop {
+            // Enabled before the check: a place freed between the check and
+            // the wait must not leave this connection waiting for the deadline.
+            let freed = self.freed.notified();
+            tokio::pin!(freed);
+            freed.as_mut().enable();
+            if let Some(slot) = self.take(uid) {
+                return Some(slot);
+            }
+            if tokio::time::timeout_at(deadline, freed).await.is_err() {
+                return None;
+            }
+        }
+    }
+
     pub fn take(self: &Arc<Self>, uid: u32) -> Option<Slot> {
         let mut carried = self.carried.lock().unwrap();
         let (all, each) = &mut *carried;
@@ -202,6 +232,8 @@ impl Drop for Slot {
                 each.remove(&self.uid);
             }
         }
+        drop(carried);
+        self.limits.freed.notify_waiters();
     }
 }
 
@@ -265,6 +297,25 @@ mod tests {
     #[test]
     fn is_of_some_use_however_few_descriptors_there_are() {
         assert!(Limits::new(0).take(10001).is_some());
+    }
+
+    #[tokio::test]
+    async fn a_waiting_connection_takes_a_place_that_is_given_back() {
+        let limits = Limits::new((SPARE + EACH) as u64);
+        let slot = limits.take(10001).unwrap();
+        let waiting = Arc::clone(&limits);
+        let task = tokio::spawn(async move { waiting.take_waiting(10002).await });
+        // Let the waiting connection register its notification.
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        drop(slot);
+        assert!(task.await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn a_wait_that_runs_out_gives_no_place() {
+        let limits = Limits::new((SPARE + EACH) as u64);
+        let _slot = limits.take(10001).unwrap();
+        assert!(limits.take_waiting(10002).await.is_none());
     }
 
     #[test]
