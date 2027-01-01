@@ -97,3 +97,4 @@ private fun write(context: Context, uri: android.net.Uri, text: String) {
         stream.write(text.toByteArray(Charsets.UTF_8))
     }
 }
+// fork-build: activity export (v2)

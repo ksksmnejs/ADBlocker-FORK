@@ -62,3 +62,4 @@ internal fun RuleDetailDialog(state: RequestUiState, onDismiss: () -> Unit) {
         },
     )
 }
+// fork-build: rule detail (v2)
