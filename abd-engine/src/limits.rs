@@ -179,7 +179,6 @@ impl Limits {
         self.max
     }
 
-    /// A place for a connection of `uid`, if there is one.
     /// A place for a connection of `uid`, waiting briefly while a burst
     /// of connections from an app that just started drains. `None` when the
     /// wait is over and there is still no place.
@@ -190,7 +189,7 @@ impl Limits {
             // the wait must not leave this connection waiting for the deadline.
             let freed = self.freed.notified();
             tokio::pin!(freed);
-            freed.as_mut().enable();
+            let _ = freed.as_mut().enable();
             if let Some(slot) = self.take(uid) {
                 return Some(slot);
             }
@@ -200,6 +199,7 @@ impl Limits {
         }
     }
 
+    /// A place for a connection of `uid`, if there is one.
     pub fn take(self: &Arc<Self>, uid: u32) -> Option<Slot> {
         let mut carried = self.carried.lock().unwrap();
         let (all, each) = &mut *carried;

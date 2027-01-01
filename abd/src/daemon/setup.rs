@@ -120,11 +120,8 @@ fn dispatch<F>(
 {
     let slots = slots.clone();
     tokio::spawn(async move {
-        let Ok(Ok(slot)) = tokio::time::timeout(
-            abd_engine::limits::SLOT_WAIT,
-            slots.acquire_owned(),
-        )
-        .await
+        let Ok(Ok(slot)) =
+            tokio::time::timeout(abd_engine::limits::SLOT_WAIT, slots.acquire_owned()).await
         else {
             stats.count(None, abd_engine::stats::Counter::Refused);
             // Match mitm's reset for refused connections. If setting
