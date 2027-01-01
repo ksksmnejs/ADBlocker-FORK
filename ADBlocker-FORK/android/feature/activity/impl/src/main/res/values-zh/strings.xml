@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="feature_activity_title">活动</string>
+    <string name="feature_activity_settings">设置</string>
+    <string name="feature_activity_start_recording">开始录制</string>
+    <string name="feature_activity_stop_recording">停止录制</string>
+    <string name="feature_activity_starting">正在启动录制…</string>
+    <string name="feature_activity_recording">正在录制请求</string>
+    <string name="feature_activity_recorded">录制已停止</string>
+    <string name="feature_activity_interrupted">录制已中断</string>
+    <string name="feature_activity_no_recording">尚无录制</string>
+    <string name="feature_activity_recording_intro">录制被过滤应用的请求。录制期间可以切换应用，最近 500 条请求保留在内存中。</string>
+    <string name="feature_activity_no_matches">没有符合筛选条件的请求</string>
+    <string name="feature_activity_empty_result">未录制到请求</string>
+    <string name="feature_activity_app_requests_hint">在“活动”中开始录制后，即可在这里查看请求。</string>
+    <string name="feature_activity_notification_channel">活动录制</string>
+    <string name="feature_activity_notification_title">ADBlocker 正在录制活动</string>
+    <string name="feature_activity_all">全部</string>
+    <string name="feature_activity_blocked">已拦截</string>
+    <string name="feature_activity_allowed">已放行</string>
+    <string name="feature_activity_encrypted">未解密</string>
+    <string name="feature_activity_all_apps">全部应用</string>
+    <string name="feature_activity_dropped">（已跳过 %1$d 条）</string>
+    <string name="feature_activity_empty">正在等待请求</string>
+    <string name="feature_activity_empty_idle">当前未在过滤</string>
+    <string name="feature_activity_verdict_blocked">已拦截请求</string>
+    <string name="feature_activity_verdict_host_blocked">已拦截域名</string>
+    <string name="feature_activity_verdict_allowed">已放行</string>
+    <string name="feature_activity_verdict_passed">未解密</string>
+    <string name="feature_activity_kind_script">脚本</string>
+    <string name="feature_activity_kind_image">图片</string>
+    <string name="feature_activity_kind_document">页面</string>
+    <string name="feature_activity_kind_stylesheet">样式</string>
+    <string name="feature_activity_kind_font">字体</string>
+    <string name="feature_activity_kind_media">媒体</string>
+    <string name="feature_activity_app">应用</string>
+    <string name="feature_activity_kind">类型</string>
+    <string name="feature_activity_page">来源页面</string>
+    <string name="feature_activity_rule_unavailable">无法检查</string>
+    <string name="feature_activity_why">原因</string>
+    <string name="feature_activity_my_rules">我的规则</string>
+    <string name="feature_activity_remove_rule">删除这条规则</string>
+    <string name="feature_activity_reason_pinned">应用不接受 ADBlocker 为此域名提供的证书，因此仅按域名过滤。</string>
+    <string name="feature_activity_reason_hosts_only">此连接仅按域名过滤。按网址过滤已关闭，或无法检查 HTTPS。</string>
+    <string name="feature_activity_reason_excluded">此域名在 HTTPS 排除列表中，例如银行列表。</string>
+    <string name="feature_activity_reason_trusted">此网站已设为信任。</string>
+    <string name="feature_activity_reason_sensitive">服务器使用扩展验证（EV）证书，因此不解密此连接。</string>
+    <string name="feature_activity_reason_no_name">此连接未指明域名。</string>
+    <string name="feature_activity_reason_untrusted">此应用尚未信任 ADBlocker。</string>
+    <string name="feature_activity_reason_unverified">无法验证服务器，由应用自行检查。</string>
+    <string name="feature_activity_reason_other">已原样转交给应用，未读取。</string>
+    <string name="feature_activity_trust_site">信任 %1$s</string>
+    <string name="feature_activity_block_host">拦截此域名</string>
+    <string name="feature_activity_block_in_app">在%1$s中拦截</string>
+    <string name="feature_activity_block_in_all_apps">在所有应用中拦截</string>
+    <string name="feature_activity_allow_host">放行此域名</string>
+    <string name="feature_activity_allow_in_app">在%1$s中放行</string>
+    <string name="feature_activity_allow_in_all_apps">在所有应用中放行</string>
+    <string name="feature_activity_forget">重新尝试解密</string>
+    <string name="feature_activity_copy">复制</string>
+    <string name="feature_activity_trusted">已将 %1$s 添加到信任的网站</string>
+    <string name="feature_activity_blocked_host_everywhere">已在所有应用中拦截 %1$s</string>
+    <string name="feature_activity_blocked_host_in_app">已在%2$s中拦截 %1$s</string>
+    <string name="feature_activity_allowed_host_everywhere">已在所有应用中放行 %1$s</string>
+    <string name="feature_activity_allowed_host_in_app">已在%2$s中放行 %1$s</string>
+    <string name="feature_activity_rule_removed">已删除规则</string>
+    <string name="feature_activity_rule_not_in_my_rules">我的规则中没有这条规则。可在 rules/*.txt 文件或规则编辑器中编辑自定义规则。</string>
+    <string name="feature_activity_undo">撤销</string>
+    <string name="feature_activity_forgotten">下次连接时将重新尝试解密</string>
+    <string name="feature_activity_failed">操作失败。请在“设置”中检查过滤服务。</string>
+    <string name="feature_activity_select">选择请求</string>
+    <string name="feature_activity_select_text">用当前规则检查网址，或放行、拦截该域名</string>
+    <string name="feature_activity_reason_host_blocked">整个域名已被拦截，因此连接被拒绝。</string>
+    <string name="feature_activity_app_requests">请求</string>
+    <string name="feature_activity_open_activity">在“活动”中打开</string>
+    <string name="feature_activity_reason_exclusions_pending">HTTPS 排除列表尚未就绪</string>
+    <string name="feature_activity_apps_unavailable">无法加载应用名称和筛选项</string>
+    <string name="feature_activity_status_unavailable">过滤状态不可用</string>
+    <string name="feature_activity_buffer_menu">近期活动内存缓存</string>
+    <string name="feature_activity_buffer_enable">在内存中保留近期活动</string>
+    <string name="feature_activity_buffer_disable">停止在内存中保留活动</string>
+    <string name="feature_activity_buffer_clear">清除活动缓存</string>
+    <string name="feature_activity_exclude_https">排除 HTTPS 解密</string>
+    <string name="feature_activity_https_excluded">已将 %1$s 排除出 HTTPS 解密</string>
+    <string name="feature_activity_rule">命中规则</string>
+    <string name="feature_activity_stage">判定阶段</string>
+    <string name="feature_activity_connection">连接</string>
+    <string name="feature_activity_request">请求</string>
+    <string name="feature_activity_response">响应</string>
+    <string name="feature_activity_action">处理方式</string>
+    <string name="feature_activity_rewritten">已改写网址</string>
+    <string name="feature_activity_redirected">本地重定向</string>
+    <string name="feature_activity_substituted">已返回本地内容</string>
+    <string name="feature_activity_test_rules">用当前规则测试</string>
+    <string name="feature_activity_rules_same">规则与录制时相同</string>
+    <string name="feature_activity_rules_changed">录制后规则已变化</string>
+    <string name="feature_activity_incomplete">请求记录不完整，无法测试。</string>
+    <string name="feature_activity_test_result">测试结果 · %1$s</string>
+    <string name="feature_activity_create_rule">创建规则</string>
+    <string name="feature_activity_back">返回请求详情</string>
+    <string name="feature_activity_block">拦截</string>
+    <string name="feature_activity_allow">放行</string>
+    <string name="feature_activity_scope">应用范围</string>
+    <string name="feature_activity_all_filtered">所有已过滤应用</string>
+    <string name="feature_activity_shared">无法单独识别此应用。如需继续，请选择所有已过滤应用。</string>
+    <string name="feature_activity_profiles">所有用户资料中的 %1$s</string>
+    <string name="feature_activity_match">匹配范围</string>
+    <string name="feature_activity_domain">域名及子域名</string>
+    <string name="feature_activity_path">精确路径</string>
+    <string name="feature_activity_no_path">此记录没有可用的路径。</string>
+    <string name="feature_activity_path_hint">仅匹配此地址。选中的参数值必须全部相同，顺序不限。</string>
+    <string name="feature_activity_parameters">参数 · %1$d/%2$d</string>
+    <string name="feature_activity_omitted">部分参数可能含有隐私信息或过长，已隐藏。</string>
+    <string name="feature_activity_hide_rule">收起规则原文</string>
+    <string name="feature_activity_show_rule">查看规则原文</string>
+    <string name="feature_activity_persist">保存的规则可以导出，请确认地址中没有隐私信息。</string>
+    <string name="feature_activity_match_ok">草稿匹配此请求。其他规则可能影响最终结果。</string>
+    <string name="feature_activity_match_miss">草稿不匹配，请检查应用范围和地址。</string>
+    <string name="feature_activity_test_failed">无法测试草稿，请重试。</string>
+    <string name="feature_activity_rule_exists">该规则已存在。</string>
+    <string name="feature_activity_save_rule">保存规则</string>
+    <string name="feature_activity_test_draft">测试草稿</string>
+    <string name="feature_activity_rule_saved">规则已保存</string>
+    <string name="feature_activity_temp_new">临时例外</string>
+    <string name="feature_activity_temp_list">管理临时例外</string>
+    <string name="feature_activity_temp_path">放行此路径</string>
+    <string name="feature_activity_temp_host">放行此主机</string>
+    <string name="feature_activity_temp_skip">暂停 HTTPS 解密</string>
+    <string name="feature_activity_temp_path_help">包含此路径的所有查询参数。仅在能读取网址时生效。</string>
+    <string name="feature_activity_temp_host_help">放行此主机的所有路径，不含子域名。</string>
+    <string name="feature_activity_temp_skip_help">保留域名过滤，新连接将不再解密。</string>
+    <string name="feature_activity_temp_lifetime">到期或停止过滤后自动失效。已有连接可能需要重新建立。</string>
+    <string name="feature_activity_temp_shared">此设置影响共享该 UID 的所有应用。</string>
+    <string name="feature_activity_temp_apply">添加临时例外</string>
+    <string name="feature_activity_temp_revoke">撤销</string>
+    <string name="feature_activity_temp_left">剩余 %1$s</string>
+    <string name="feature_activity_temp_empty">暂无临时例外。可从录制的请求详情中添加。</string>
+    <string name="feature_activity_temp_applied">已通过临时例外放行</string>
+    <string name="feature_activity_temp_conflict">请先撤销冲突的 HTTPS 或路径例外。</string>
+    <string name="feature_activity_temp_inactive">此应用当前未参与过滤。</string>
+    <string name="feature_activity_temp_full">已达到 64 条上限，请先撤销一条例外。</string>
+    <string name="feature_activity_temp_unavailable">无法确认生效中的例外，请检查过滤是否正在运行。</string>
+    <string name="feature_activity_temp_short_minutes">%1$d 分钟</string>
+    <string name="feature_activity_dns">DNS</string>
+    <string name="feature_activity_dns_reply">DNS 已应答</string>
+    <string name="feature_activity_dns_blocked">DNS 已拦截</string>
+    <string name="feature_activity_dns_failed">DNS 查询失败</string>
+    <string name="feature_activity_dns_truncated">DNS 应答不完整</string>
+    <string name="feature_activity_dns_time">%1$d 毫秒</string>
+    <string name="feature_activity_dns_local">规则拦截了该域名，ADBlocker 已在本地应答。</string>
+    <string name="feature_activity_dns_alias">规则拦截了应答中的 CNAME 别名。仅放行原域名，别名仍会被拦截。</string>
+    <string name="feature_activity_dns_failure">查询结束时未获得可用的应答。</string>
+    <string name="feature_activity_dns_retry">应答被截断，应用可能会通过 TCP 重试。</string>
+    <string name="feature_activity_dns_answer">解析器未报告错误。仅凭这条记录无法确认应用是否已连接到网站。</string>
+    <string name="feature_activity_dns_missing">解析器报告该域名不存在。</string>
+    <string name="feature_activity_dns_error">解析器返回了错误。</string>
+    <string name="feature_activity_filter_by_app">按应用筛选</string>
+    <string name="feature_activity_app_search_hint">搜索应用名或包名</string>
+    <string name="feature_activity_clear_search">清除搜索</string>
+    <string name="feature_activity_apps_in_recording">本次活动中的应用</string>
+    <string name="feature_activity_other_filtered_apps">其他已过滤应用</string>
+    <string name="feature_activity_app_search_none">未找到匹配的应用</string>
+    <string name="feature_activity_filter_this_app">查看此应用的活动</string>
+    <string name="feature_activity_view_bundled_exclusions">查看内置排除</string>
+    <string name="feature_activity_force_decrypt_added">已将 %1$s 加入 HTTPS 排除</string>
+    <string name="feature_activity_export">导出活动记录</string>
+    <string name="feature_activity_export_note">包含域名与应用包名，外发前请先脱敏。</string>
+    <string name="feature_activity_retest">用当前规则重新测试</string>
+    <string name="feature_activity_rule_detail">规则详情</string>
+    <string name="feature_activity_rule_detail_hint">点击规则查看详情</string>
+    <string name="feature_activity_rule_detail_source">来源</string>
+    <string name="feature_activity_rule_detail_generation">规则代际</string>
+</resources>

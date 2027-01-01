@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="feature_activity_title">Activity</string>
+    <string name="feature_activity_settings">Settings</string>
+    <string name="feature_activity_start_recording">Start recording</string>
+    <string name="feature_activity_stop_recording">Stop recording</string>
+    <string name="feature_activity_starting">Starting recording…</string>
+    <string name="feature_activity_recording">Recording requests</string>
+    <string name="feature_activity_recorded">Recording stopped</string>
+    <string name="feature_activity_interrupted">Recording interrupted</string>
+    <string name="feature_activity_no_recording">No recording yet</string>
+    <string name="feature_activity_recording_intro">Record requests from filtered apps. You can switch apps while recording. The latest 500 requests stay in memory.</string>
+    <string name="feature_activity_no_matches">No requests match these filters</string>
+    <string name="feature_activity_empty_result">No requests recorded</string>
+    <string name="feature_activity_app_requests_hint">Start a recording in Activity to see requests here.</string>
+    <string name="feature_activity_notification_channel">Activity recording</string>
+    <string name="feature_activity_notification_title">ADBlocker is recording activity</string>
+    <!-- Request filter showing all verdicts. -->
+    <string name="feature_activity_all">All</string>
+    <!-- Request filter showing blocked requests and domains. -->
+    <string name="feature_activity_blocked">Blocked</string>
+    <!-- Request filter showing requests that were let through. -->
+    <string name="feature_activity_allowed">Allowed</string>
+    <!-- Request filter showing HTTPS connections passed without decryption. -->
+    <string name="feature_activity_encrypted">Not decrypted</string>
+    <string name="feature_activity_all_apps">All apps</string>
+    <!-- %1$d is the number of requests omitted from the recording. -->
+    <string name="feature_activity_dropped">(skipped %1$d)</string>
+    <string name="feature_activity_empty">Waiting for requests</string>
+    <string name="feature_activity_empty_idle">Nothing is being filtered</string>
+    <string name="feature_activity_verdict_blocked">Request blocked</string>
+    <string name="feature_activity_verdict_host_blocked">Domain blocked</string>
+    <string name="feature_activity_verdict_allowed">Allowed</string>
+    <string name="feature_activity_verdict_passed">Not decrypted</string>
+    <string name="feature_activity_kind_script">Script</string>
+    <string name="feature_activity_kind_image">Image</string>
+    <!-- Type of request that loads a web page itself. -->
+    <string name="feature_activity_kind_document">Page</string>
+    <!-- Type of request that fetches a CSS stylesheet. -->
+    <string name="feature_activity_kind_stylesheet">Style</string>
+    <string name="feature_activity_kind_font">Font</string>
+    <string name="feature_activity_kind_media">Media</string>
+    <string name="feature_activity_app">App</string>
+    <string name="feature_activity_kind">Type</string>
+    <!-- Label for the page that initiated the request. -->
+    <string name="feature_activity_page">Page</string>
+    <string name="feature_activity_rule_unavailable">Unavailable</string>
+    <string name="feature_activity_why">Reason</string>
+    <string name="feature_activity_my_rules">My rules</string>
+    <string name="feature_activity_remove_rule">Remove this rule</string>
+    <!-- Security: The app refuses the local certificate for this domain. -->
+    <string name="feature_activity_reason_pinned">The app does not accept the ADBlocker certificate for this domain, so it is filtered by domain only.</string>
+    <!-- Security: Explains why this connection was filtered without decryption. -->
+    <string name="feature_activity_reason_hosts_only">This connection was filtered by domain. URL filtering was off or HTTPS inspection was unavailable.</string>
+    <!-- Security: HTTPS exclusions protect listed domains from decryption. -->
+    <string name="feature_activity_reason_excluded">The domain is on an HTTPS exclusion list, such as the list of banks.</string>
+    <!-- Security: A trusted site bypasses blocking and decryption. -->
+    <string name="feature_activity_reason_trusted">This site is trusted.</string>
+    <!-- Security: Extended Validation servers are left encrypted. -->
+    <string name="feature_activity_reason_sensitive">The server has an Extended Validation certificate, so the connection is not decrypted.</string>
+    <string name="feature_activity_reason_no_name">The connection does not specify a domain.</string>
+    <!-- Security: Trust refers to the app accepting the ADBlocker certificate. -->
+    <string name="feature_activity_reason_untrusted">This app does not trust ADBlocker yet.</string>
+    <!-- Security: ADBlocker leaves certificate verification to the app in this case. -->
+    <string name="feature_activity_reason_unverified">The server could not be verified, so the app checks it itself.</string>
+    <string name="feature_activity_reason_other">Passed to the app unread.</string>
+    <!-- Security: %1$s is a site that will bypass blocking and decryption. -->
+    <string name="feature_activity_trust_site">Trust %1$s</string>
+    <string name="feature_activity_block_host">Block this domain</string>
+    <!-- %1$s is the originating app's label or package name. -->
+    <string name="feature_activity_block_in_app">Block in %1$s</string>
+    <string name="feature_activity_block_in_all_apps">Block in all apps</string>
+    <string name="feature_activity_allow_host">Allow this domain</string>
+    <!-- %1$s is the originating app's label or package name. -->
+    <string name="feature_activity_allow_in_app">Allow in %1$s</string>
+    <string name="feature_activity_allow_in_all_apps">Allow in all apps</string>
+    <string name="feature_activity_forget">Retry decryption</string>
+    <!-- Copies the recorded URL, or the host for a domain-only event. -->
+    <string name="feature_activity_copy">Copy</string>
+    <!-- %1$s is the site added to the trusted list. -->
+    <string name="feature_activity_trusted">Added %1$s to trusted sites</string>
+    <!-- %1$s is the blocked host name. -->
+    <string name="feature_activity_blocked_host_everywhere">Blocked %1$s in all apps</string>
+    <!-- %1$s is the host name and %2$s is the app label or package name. -->
+    <string name="feature_activity_blocked_host_in_app">Blocked %1$s in %2$s</string>
+    <!-- %1$s is the allowed host name. -->
+    <string name="feature_activity_allowed_host_everywhere">Allowed %1$s in all apps</string>
+    <!-- %1$s is the host name and %2$s is the app label or package name. -->
+    <string name="feature_activity_allowed_host_in_app">Allowed %1$s in %2$s</string>
+    <string name="feature_activity_rule_removed">Rule removed</string>
+    <string name="feature_activity_rule_not_in_my_rules">This rule isn’t in My rules. Edit custom rules in rules/*.txt or in the rule editor.</string>
+    <string name="feature_activity_undo">Undo</string>
+    <string name="feature_activity_forgotten">Decryption is retried at the next connection</string>
+    <string name="feature_activity_failed">Action failed. Check the filtering service in Settings.</string>
+    <string name="feature_activity_select">Select a request</string>
+    <string name="feature_activity_select_text">Check the URL against current rules, or allow or block its domain</string>
+    <string name="feature_activity_reason_host_blocked">The whole domain is blocked, so the connection was refused.</string>
+    <string name="feature_activity_app_requests">Requests</string>
+    <string name="feature_activity_open_activity">Open in Activity</string>
+    <!-- Security: HTTPS stays encrypted while the exclusion policy loads. -->
+    <string name="feature_activity_reason_exclusions_pending">HTTPS exclusions are not ready</string>
+    <string name="feature_activity_apps_unavailable">Couldn’t load app names or filter options</string>
+    <string name="feature_activity_status_unavailable">Filtering status unavailable</string>
+    <string name="feature_activity_buffer_menu">Recent activity buffer</string>
+    <string name="feature_activity_buffer_enable">Keep recent activity in memory</string>
+    <string name="feature_activity_buffer_disable">Stop keeping activity in memory</string>
+    <string name="feature_activity_buffer_clear">Clear activity buffer</string>
+    <string name="feature_activity_exclude_https">Exclude from HTTPS</string>
+    <string name="feature_activity_https_excluded">Excluded %1$s from HTTPS decryption</string>
+    <string name="feature_activity_rule">Matched rule</string>
+    <string name="feature_activity_stage">Decision</string>
+    <string name="feature_activity_connection">Connection</string>
+    <string name="feature_activity_request">Request</string>
+    <string name="feature_activity_response">Response</string>
+    <string name="feature_activity_action">Action</string>
+    <string name="feature_activity_rewritten">URL rewritten</string>
+    <string name="feature_activity_redirected">Local redirect</string>
+    <string name="feature_activity_substituted">Local response</string>
+    <string name="feature_activity_test_rules">Test current rules</string>
+    <string name="feature_activity_rules_same">Same rule set as the recording</string>
+    <string name="feature_activity_rules_changed">Rules changed since recording</string>
+    <string name="feature_activity_incomplete">Part of this request is missing. It can’t be tested.</string>
+    <string name="feature_activity_test_result">Test result · %1$s</string>
+    <string name="feature_activity_create_rule">Create rule</string>
+    <string name="feature_activity_back">Back to request</string>
+    <string name="feature_activity_block">Block</string>
+    <string name="feature_activity_allow">Allow</string>
+    <string name="feature_activity_scope">Apply to</string>
+    <string name="feature_activity_all_filtered">All filtered apps</string>
+    <string name="feature_activity_shared">A single app cannot be identified. Select all filtered apps to continue.</string>
+    <string name="feature_activity_profiles">%1$s in every profile</string>
+    <string name="feature_activity_match">Match</string>
+    <string name="feature_activity_domain">Domain and subdomains</string>
+    <string name="feature_activity_path">Exact path</string>
+    <string name="feature_activity_no_path">No usable path in this recording.</string>
+    <string name="feature_activity_path_hint">Only this address. Select parameters to require their values in any order.</string>
+    <string name="feature_activity_parameters">Parameters · %1$d/%2$d</string>
+    <string name="feature_activity_omitted">Some parameters are hidden for privacy or size.</string>
+    <string name="feature_activity_hide_rule">Hide rule syntax</string>
+    <string name="feature_activity_show_rule">Show rule syntax</string>
+    <string name="feature_activity_persist">Saved rules can be exported. Check the address for private data.</string>
+    <string name="feature_activity_match_ok">Draft matches. Other rules can affect the final result.</string>
+    <string name="feature_activity_match_miss">Draft does not match. Check the scope and address.</string>
+    <string name="feature_activity_test_failed">Couldn’t test this draft. Try again.</string>
+    <string name="feature_activity_rule_exists">This rule is already saved.</string>
+    <string name="feature_activity_save_rule">Save rule</string>
+    <string name="feature_activity_test_draft">Test draft</string>
+    <string name="feature_activity_rule_saved">Rule saved</string>
+    <string name="feature_activity_temp_new">Temporary exception</string>
+    <string name="feature_activity_temp_list">Temporary exceptions</string>
+    <string name="feature_activity_temp_path">Allow this path</string>
+    <string name="feature_activity_temp_host">Allow this host</string>
+    <string name="feature_activity_temp_skip">Pause HTTPS inspection</string>
+    <string name="feature_activity_temp_path_help">Covers every query on this path. Requires a readable URL.</string>
+    <string name="feature_activity_temp_host_help">Allows all paths on this host, excluding subdomains.</string>
+    <string name="feature_activity_temp_skip_help">Domain rules still apply. New connections stay encrypted.</string>
+    <string name="feature_activity_temp_lifetime">Ends when time runs out or filtering stops. You may need to reconnect.</string>
+    <string name="feature_activity_temp_shared">Applies to every app in this shared group.</string>
+    <string name="feature_activity_temp_apply">Apply exception</string>
+    <string name="feature_activity_temp_revoke">Revoke</string>
+    <string name="feature_activity_temp_left">%1$s left</string>
+    <string name="feature_activity_temp_empty">No active exceptions. Open a recorded request to add one.</string>
+    <string name="feature_activity_temp_applied">Allowed by a temporary exception</string>
+    <string name="feature_activity_temp_conflict">Revoke the conflicting HTTPS or path exception first.</string>
+    <string name="feature_activity_temp_inactive">This app is no longer being filtered.</string>
+    <string name="feature_activity_temp_full">All 64 slots are in use. Revoke an exception first.</string>
+    <string name="feature_activity_temp_unavailable">Couldn’t confirm active exceptions. Check that filtering is running.</string>
+    <string name="feature_activity_temp_short_minutes">%1$d min</string>
+    <string name="feature_activity_dns">DNS</string>
+    <string name="feature_activity_dns_reply">DNS reply</string>
+    <string name="feature_activity_dns_blocked">DNS blocked</string>
+    <string name="feature_activity_dns_failed">DNS failed</string>
+    <string name="feature_activity_dns_truncated">Partial DNS reply</string>
+    <string name="feature_activity_dns_time">%1$d ms</string>
+    <string name="feature_activity_dns_local">A rule blocked this name. ADBlocker answered locally.</string>
+    <string name="feature_activity_dns_alias">A rule blocked a CNAME alias in the reply. Allowing the original name would leave the alias blocked.</string>
+    <string name="feature_activity_dns_failure">The lookup ended without a usable reply.</string>
+    <string name="feature_activity_dns_retry">The reply was cut short. The app may retry over TCP.</string>
+    <string name="feature_activity_dns_answer">The resolver reported no error. This does not confirm a connection to the site.</string>
+    <string name="feature_activity_dns_missing">The resolver reported that this name does not exist.</string>
+    <string name="feature_activity_dns_error">The resolver returned an error.</string>
+    <string name="feature_activity_filter_by_app">Filter by app</string>
+    <string name="feature_activity_app_search_hint">Search apps</string>
+    <string name="feature_activity_clear_search">Clear search</string>
+    <string name="feature_activity_apps_in_recording">In this recording</string>
+    <string name="feature_activity_other_filtered_apps">Other filtered apps</string>
+    <string name="feature_activity_app_search_none">No matching apps</string>
+    <string name="feature_activity_filter_this_app">Show activity for this app</string>
+    <string name="feature_activity_view_bundled_exclusions">Built-in exclusions</string>
+    <string name="feature_activity_force_decrypt_added">Added %1$s to HTTPS exclusions</string>
+    <string name="feature_activity_export">Export activity</string>
+    <string name="feature_activity_export_note">Contains host names and package names. Redact before sharing.</string>
+    <string name="feature_activity_retest">Recheck with current rules</string>
+    <string name="feature_activity_rule_detail">Rule details</string>
+    <string name="feature_activity_rule_detail_hint">Tap the rule to see details</string>
+    <string name="feature_activity_rule_detail_source">Source</string>
+    <string name="feature_activity_rule_detail_generation">Rules generation</string>
+</resources>

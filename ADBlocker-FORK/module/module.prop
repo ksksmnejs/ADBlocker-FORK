@@ -1,0 +1,6 @@
+id=adblocker
+name=ADBlocker
+version=v0.1.27-fix.2
+versionCode=30
+author=Mercury Li
+description=Filters Android app traffic with browser ad-blocking lists (EasyList, uBlock Origin, AdGuard), including HTTPS.
