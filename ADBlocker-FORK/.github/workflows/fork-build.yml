@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Leave empty to bump v0.1.27-fix.N automatically; or pin a v-tag'
-        required: false
+        description: 'Release version and git tag, e.g. v0.1.27-fix.2 or v0.1.27-ui.1 (must start with v)'
+        required: true
       checks:
         description: 'Run fmt, clippy and cargo test before building'
         type: boolean
@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
+      TAG: ${{ inputs.version }}
       ADBLOCKER_SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
       ADBLOCKER_SIGNING_KEY_ALIAS: ksksmnejs
       ADBLOCKER_SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
@@ -42,38 +43,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      # Every run takes the next v0.1.27-fix.N from the tags already on the
-      # remote, so a phone only has to tap "Run workflow". The number also
-      # gives versionCode (28 is upstream 0.1.27, fix.1 was 29).
-      - name: Resolve the version
-        id: release_version
-        shell: bash
-        env:
-          VERSION_INPUT: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          git fetch --tags --force --quiet origin || true
-          base="v0.1.27"
-          upstream_code=28
-          if [ -n "${VERSION_INPUT:-}" ]; then
-            TAG="$VERSION_INPUT"
-            code="$(sed -n 's/^versionCode=//p' module/module.prop | head -1)"
-            [[ "$TAG" == v* && "$TAG" != */* ]] || { echo "::error::version must be a plain v-tag"; exit 1; }
-            [[ "$code" =~ ^[0-9]+$ ]] || { echo "::error::module.prop has no numeric versionCode"; exit 1; }
-            echo "::notice::pinned version $TAG (versionCode $code)"
-          else
-            last="$(git tag --list "$base-fix.*" \
-              | sed -n "s/^$base-fix\.\([0-9][0-9]*\)$/\1/p" \
-              | sort -n | tail -1)"
-            n=$(( ${last:-0} + 1 ))
-            TAG="$base-fix.$n"
-            code=$(( upstream_code + n ))
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
-          echo "::notice::this run builds $TAG (versionCode $code)"
 
       - uses: ./.github/actions/setup
 
@@ -123,16 +92,16 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" == v* && "$TAG" != */* ]] || { echo "::error::version must be a plain v-tag"; exit 1; }
-          sed -i -e "s/^version=.*/version=$TAG/" \
-            -e "s/^versionCode=.*/versionCode=$VERSION_CODE/" module/module.prop
+          sed -i "s/^version=.*/version=$TAG/" module/module.prop
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || git commit -m "Release $TAG"
           git tag -f "$TAG"
-          # A pinned version may already exist from an earlier run. Force
-          # only that ref, never the branch; assets are replaced with
-          # --clobber below, so repeating a version is safe.
+          # The tag may already exist from an earlier run of the same
+          # version. Force only that ref, never the branch; the release
+          # assets are replaced with --clobber below, so running this
+          # workflow again is meant to be safe.
           git push origin "HEAD:${GITHUB_REF_NAME}" "+refs/tags/$TAG"
 
       - name: Build the signed APK and source bundle
@@ -154,6 +123,36 @@ jobs:
             exit 1
           fi
           echo "::notice::APK signed with the pinned ksksmnejs key"
+
+      # A stale APK is indistinguishable from a broken fix on a phone: the
+      # old UI looks exactly like "nothing changed". Look inside the archive
+      # before publishing and fail the run if the fork's own code is absent.
+      - name: Verify the fork build is inside the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="out/adblocker-$TAG.apk.zip"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          if [ -x "$tools/aapt" ]; then
+            echo "=== APK identity ==="
+            "$tools/aapt" dump badging "$apk" \
+              | grep -E '^package:|sdkVersion|targetSdkVersion' || true
+          fi
+          # activityExportText is a top-level function in ActivityExport.kt,
+          # added by this fork. Its name survives in the dex string pool.
+          found=0
+          for d in $(unzip -Z1 "$apk" | grep -E '^classes.*[.]dex$'); do
+            if unzip -p "$apk" "$d" | grep -aq 'activityExportText'; then
+              found=1
+              echo "::notice::fork UI symbol activityExportText found in $d"
+              break
+            fi
+          done
+          if [ "$found" != 1 ]; then
+            echo "::error::the fork UI is NOT in this APK (no activityExportText in any dex)."
+            echo "::error::A stale build or an uncompiled :feature:activity:impl would show the old UI."
+            exit 1
+          fi
 
       - name: Publish the release
         if: inputs.publish

@@ -84,7 +84,6 @@ pub(super) fn open(paths: &Paths, bpf: Option<xtbpf::XtBpf>) -> Result<Setup> {
         let mounts = connection_mounts.clone();
         dispatch(
             &slots,
-            connection_ctx.services.stats.clone(),
             stream,
             move |stream| handle_connection(ctx, mounts, stream),
         );
@@ -107,27 +106,24 @@ pub(super) fn open(paths: &Paths, bpf: Option<xtbpf::XtBpf>) -> Result<Setup> {
 
 /// Hands an accepted connection to `handle` once a place is free.
 ///
-/// A burst of connections from a starting app waits briefly instead of
-/// being reset at once: TPROXY has already accepted it, so a reset makes
-/// the app fail a request that a short wait would have carried.
+/// A `tokio::sync::Semaphore` is already a fair FIFO queue, so a burst of
+/// connections from a starting app is served in arrival order. It has no
+/// deadline and never resets a connection: the single place that decides
+/// admission is `Limits::take_waiting`, which owns the one wait bound, the
+/// `refused` counter and the diagnostic. Two independent deadlines used to
+/// mean that either gate could reset a connection that the other would
+/// have carried.
 fn dispatch<F>(
     slots: &Arc<Semaphore>,
-    stats: Arc<abd_engine::stats::Stats>,
     stream: TcpStream,
     handle: impl FnOnce(TcpStream) -> F + Send + 'static,
 ) where
     F: Future<Output = ()> + Send,
 {
-    let slots = slots.clone();
+    let slots = Arc::clone(slots);
     tokio::spawn(async move {
-        let Ok(Ok(slot)) =
-            tokio::time::timeout(abd_engine::limits::SLOT_WAIT, slots.acquire_owned()).await
-        else {
-            stats.count(None, abd_engine::stats::Counter::Refused);
-            diag_refused();
-            // Match mitm's reset for refused connections. If setting
-            // linger fails, dropping the stream still closes it.
-            let _ = socket2::SockRef::from(&stream).set_linger(Some(Duration::ZERO));
+        // Only an error when the semaphore itself is closed.
+        let Ok(slot) = slots.acquire_owned().await else {
             return;
         };
         tokio::spawn(async move {
@@ -135,21 +131,6 @@ fn dispatch<F>(
             handle(stream).await;
         });
     });
-}
-
-/// Tells why a connection was refused, without naming an app or a host.
-/// One line every 32 refusals keeps a burst observable without flooding
-/// the log; the running total makes the lines add up.
-fn diag_refused() {
-    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-    static REFUSED: AtomicU64 = AtomicU64::new(0);
-    let n = REFUSED.fetch_add(1, Relaxed) + 1;
-    if n == 1 || n % 32 == 0 {
-        eprintln!(
-            "diag   refused={n} reason=slots_exhausted slot_wait_ms={}",
-            abd_engine::limits::SLOT_WAIT.as_millis()
-        );
-    }
 }
 
 async fn handle_connection(ctx: Arc<mitm::Ctx>, mounts: Arc<mounts::Mounts>, stream: TcpStream) {
