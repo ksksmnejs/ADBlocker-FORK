@@ -99,7 +99,11 @@ jobs:
           git add -A
           git diff --cached --quiet || git commit -m "Release $TAG"
           git tag -f "$TAG"
-          git push origin "HEAD:${GITHUB_REF_NAME}" "refs/tags/$TAG"
+          # The tag may already exist from an earlier run of the same
+          # version. Force only that ref, never the branch; the release
+          # assets are replaced with --clobber below, so running this
+          # workflow again is meant to be safe.
+          git push origin "HEAD:${GITHUB_REF_NAME}" "+refs/tags/$TAG"
 
       - name: Build the signed APK and source bundle
         run: ./scripts/release.sh "$TAG"
