@@ -16,6 +16,7 @@
 
 package li.mercury.adblocker.feature.activity.impl
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,10 +33,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -47,10 +53,11 @@ import li.mercury.adblocker.core.model.Verdict
 import li.mercury.adblocker.core.ui.FadeThrough
 import li.mercury.adblocker.core.ui.isolateLtr
 
-/** A local simulation. The verdict in the sheet header always belongs to the recording. */
+/** A local simulation, run on opening. The verdict in the sheet header always belongs to the recording. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CurrentRules(state: RequestUiState, onTest: () -> Unit) {
+    var showDetail by remember { mutableStateOf(false) }
     val request = state.request ?: return
     val modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
     if (request.incomplete) {
@@ -66,18 +73,19 @@ internal fun CurrentRules(state: RequestUiState, onTest: () -> Unit) {
                 } else {
                     Icon(AdbIcons.Science, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
                 }
-                val label = stringResource(R.string.feature_activity_test_rules)
+                val label = stringResource(R.string.feature_activity_retest)
                 Text(if (request.url == null) label else label + " · " + isolateLtr(request.method ?: "GET"))
             }
         }
         FadeThrough(state, { it.rule to it.ruleCheckUnavailable }, label = "currentRules") { result ->
-            if (result.rule != null || result.ruleCheckUnavailable) TestResult(result)
+            if (result.rule != null || result.ruleCheckUnavailable) TestResult(result, onRuleDetail = { showDetail = true })
         }
     }
+    if (showDetail) RuleDetailDialog(state, onDismiss = { showDetail = false })
 }
 
 @Composable
-private fun TestResult(state: RequestUiState) {
+private fun TestResult(state: RequestUiState, onRuleDetail: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.large,
@@ -102,7 +110,18 @@ private fun TestResult(state: RequestUiState) {
                     Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
                 state.displayedRule?.let { rule ->
-                    SelectionContainer { Text(rule, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)) }
+                    SelectionContainer {
+                        Text(
+                            rule,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onRuleDetail),
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.feature_activity_rule_detail_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                     state.displayedRuleSource?.let { source ->
                         val name = when (source) {
                             RuleSource.UserRules -> stringResource(R.string.feature_activity_my_rules)

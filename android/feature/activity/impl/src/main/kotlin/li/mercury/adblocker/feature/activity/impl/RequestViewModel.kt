@@ -78,7 +78,7 @@ data class RequestUiState(
     /** The package a rule for this app alone names. */
     val rulePackage: String? = request?.identity?.rulePackage,
     val app: InstalledApp? = null,
-    /** A separate, user-initiated check of the original URL or blocked domain. */
+    /** The check run on opening the page, or again when the user asks for it. */
     val rule: RuleCheckResult? = null,
     val ruleCheckPending: Boolean = false,
     val ruleCheckUnavailable: Boolean = false,
@@ -90,7 +90,10 @@ data class RequestUiState(
         when (request.verdict) {
             Verdict.Allowed, Verdict.Blocked -> request.url != null && request.dns == null
             Verdict.HostBlocked -> request.url == null && exceptionHost(request.host) != null
-            Verdict.DnsReply, Verdict.DnsFailed, Verdict.Passed -> false
+            // A blocked name has no URL to check, but the host still says
+            // which rule and which list answered it locally.
+            Verdict.DnsReply -> request.dns?.outcome == DnsOutcome.Blocked && exceptionHost(request.host) != null
+            Verdict.DnsFailed, Verdict.Passed -> false
         }
 
     internal val ruleToRemove: String? = when {
@@ -156,9 +159,15 @@ class RequestViewModel @AssistedInject constructor(
     internal val pendingMessages = messages.pending
 
     private val request: RequestEvent? = recorder.state.value.feed.events.firstOrNull { it.id == requestId }
-    private val hostToCheck = request?.takeIf { it.verdict == Verdict.HostBlocked }?.let { exceptionHost(it.host) }
+    private val hostToCheck = request?.takeIf {
+        it.verdict == Verdict.HostBlocked ||
+            (it.verdict == Verdict.DnsReply && it.dns?.outcome == DnsOutcome.Blocked)
+    }?.let { exceptionHost(it.host) }
     private val initial = RequestUiState(request = request, gone = request == null)
-    private val revision = MutableStateFlow(0)
+    // Start at 1 so the first collection runs the check on its own: the
+    // rule that answered a request is recorded with the request, not only
+    // after the user taps a button.
+    private val revision = MutableStateFlow(if (initial.canCheck) 1 else 0)
     private val done = MutableStateFlow(false)
     private var action: Job? = null
     private val bundledState = MutableStateFlow(RequestBundledExclusionsUiState())
@@ -193,7 +202,7 @@ class RequestViewModel @AssistedInject constructor(
     private suspend fun checkRule(request: RequestEvent, state: RequestUiState): RequestUiState {
         val url = request.url
         val rule = suspendRunCatching {
-            if (url != null) {
+            if (url != null && request.dns == null) {
                 rules.checkUrl(url, request.page, request.kind, request.appKey, request.method)
             } else {
                 rules.checkHost(checkNotNull(hostToCheck), request.appKey)

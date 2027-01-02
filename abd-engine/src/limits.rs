@@ -21,7 +21,8 @@
 
 #![allow(unsafe_code, reason = "getrlimit and setrlimit")]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -31,8 +32,11 @@ use tokio::sync::Notify;
 const MAX: usize = 4096;
 /// How long a connection waits for a place before it is reset, so that a
 /// burst of new connections from a starting app is absorbed rather than
-/// refused at once. TPROXY has already accepted them.
-pub const SLOT_WAIT: Duration = Duration::from_millis(750);
+/// refused at once. TPROXY has already accepted them. A slow candidate can
+/// take over a second to answer, and a starting app opens many at once:
+/// a short wait still resets the ones that would have been carried.
+/// This is the *only* wait bound: the outer dispatch queue has no deadline.
+pub const SLOT_WAIT: Duration = Duration::from_millis(2500);
 /// The descriptors one connection may hold: its two sockets, and the two
 /// pipes between them when it is handed on (`relay.rs`).
 const EACH: usize = 6;
@@ -138,6 +142,22 @@ pub(crate) const REWRITE_WORK: std::time::Duration = std::time::Duration::from_s
 /// The most responses held for rewriting, and the most blocking jobs alive.
 pub(crate) const MAX_REWRITES: usize = 4;
 
+/// One connection waiting for a place, kept oldest-first in `waiting`.
+///
+/// A place is *handed to* one waiter, not announced to everyone:
+/// `Notify::notify_waiters()` wakes the whole queue at once and lets them
+/// race, so an old connection can lose its place to a newer one and still
+/// be reset when its deadline arrives. That is the "retry once" symptom.
+struct Waiter {
+    uid: u32,
+    /// The place handed over by `Slot::drop`, taken by the waiting task.
+    slot: Mutex<Option<Slot>>,
+    /// Woken once, for this waiter alone.
+    granted: Notify,
+    /// Set when the wait ran out and the waiter left the queue.
+    gone: AtomicBool,
+}
+
 pub struct Limits {
     max: usize,
     /// For one app: no more than half, so that no app can leave the
@@ -145,8 +165,8 @@ pub struct Limits {
     max_each: usize,
     /// The connections carried, by UID. Their sum is at most `max`.
     carried: Mutex<(usize, HashMap<u32, usize>)>,
-    /// Woken when a place is given back.
-    freed: Notify,
+    /// Waiting connections in arrival order.
+    waiting: Mutex<VecDeque<Arc<Waiter>>>,
 }
 
 /// A place among the connections carried, given back when dropped.
@@ -171,7 +191,7 @@ impl Limits {
             max,
             max_each: max.div_ceil(2),
             carried: Mutex::default(),
-            freed: Notify::new(),
+            waiting: Mutex::default(),
         })
     }
 
@@ -179,23 +199,74 @@ impl Limits {
         self.max
     }
 
-    /// A place for a connection of `uid`, waiting briefly while a burst
-    /// of connections from an app that just started drains. `None` when the
-    /// wait is over and there is still no place.
+    /// The one admission point. A place for a connection of `uid`, waiting
+    /// in a fair queue while a burst from an app that just started drains.
+    /// `None` only when this wait bound runs out - the caller then resets.
     pub async fn take_waiting(self: &Arc<Self>, uid: u32) -> Option<Slot> {
+        if let Some(slot) = self.take(uid) {
+            return Some(slot);
+        }
+        let waiter = Arc::new(Waiter {
+            uid,
+            slot: Mutex::new(None),
+            granted: Notify::new(),
+            gone: AtomicBool::new(false),
+        });
+        self.waiting.lock().unwrap().push_back(Arc::clone(&waiter));
+        // A place freed between take() and registering has nobody to wake.
+        self.hand_over_free_places();
+
         let deadline = tokio::time::Instant::now() + SLOT_WAIT;
         loop {
-            // Enabled before the check: a place freed between the check and
-            // the wait must not leave this connection waiting for the deadline.
-            let freed = self.freed.notified();
-            tokio::pin!(freed);
-            let _ = freed.as_mut().enable();
-            if let Some(slot) = self.take(uid) {
+            // Enabled before the check: a grant arriving between the check
+            // and the wait must not leave this connection until the deadline.
+            let granted = waiter.granted.notified();
+            tokio::pin!(granted);
+            let _ = granted.as_mut().enable();
+            if let Some(slot) = waiter.slot.lock().unwrap().take() {
                 return Some(slot);
             }
-            if tokio::time::timeout_at(deadline, freed).await.is_err() {
+            if tokio::time::timeout_at(deadline, granted).await.is_err() {
+                waiter.gone.store(true, Relaxed);
+                self.waiting.lock().unwrap().retain(|w| !Arc::ptr_eq(w, &waiter));
+                // A place may have been handed over just as the wait ran out.
+                if let Some(slot) = waiter.slot.lock().unwrap().take() {
+                    return Some(slot);
+                }
+                diag_refused();
                 return None;
             }
+        }
+    }
+
+    /// Give free places to the oldest eligible waiters, in order.
+    /// Lock order is always `carried` then `waiting`, everywhere.
+    fn hand_over_free_places(self: &Arc<Self>) {
+        let mut carried = self.carried.lock().unwrap();
+        let mut waiting = self.waiting.lock().unwrap();
+        let mut skipped: Vec<Arc<Waiter>> = Vec::new();
+        while carried.0 < self.max {
+            let Some(waiter) = waiting.pop_front() else { break };
+            if waiter.gone.load(Relaxed) {
+                continue;
+            }
+            let (all, each) = &mut *carried;
+            let own = each.entry(waiter.uid).or_insert(0);
+            if *own >= self.max_each {
+                skipped.push(waiter);
+                continue;
+            }
+            *all += 1;
+            *own += 1;
+            *waiter.slot.lock().unwrap() = Some(Slot {
+                limits: Arc::clone(self),
+                uid: waiter.uid,
+            });
+            waiter.granted.notify_one();
+        }
+        // Keep skipped waiters at the front, in their original order.
+        for w in skipped.into_iter().rev() {
+            waiting.push_front(w);
         }
     }
 
@@ -221,19 +292,37 @@ impl Limits {
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut carried = self.limits.carried.lock().unwrap();
-        let (all, each) = &mut *carried;
-        *all -= 1;
-        if let Some(own) = each.get_mut(&self.uid) {
-            *own -= 1;
-            // No entry is kept for an app with no connection: the table
-            // is as large as the apps that have one.
-            if *own == 0 {
-                each.remove(&self.uid);
+        {
+            let mut carried = self.limits.carried.lock().unwrap();
+            let (all, each) = &mut *carried;
+            *all -= 1;
+            if let Some(own) = each.get_mut(&self.uid) {
+                *own -= 1;
+                // No entry is kept for an app with no connection: the table
+                // is as large as the apps that have one.
+                if *own == 0 {
+                    each.remove(&self.uid);
+                }
             }
         }
-        drop(carried);
-        self.limits.freed.notify_waiters();
+        // One place became free: hand it to the oldest waiter rather than
+        // waking the whole queue to race for it.
+        self.limits.hand_over_free_places();
+    }
+}
+
+/// Tells why a connection was refused, without naming an app or a host.
+/// One line every 32 refusals keeps a burst observable without flooding
+/// the log; the running total makes the lines add up.
+fn diag_refused() {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    static REFUSED: AtomicU64 = AtomicU64::new(0);
+    let n = REFUSED.fetch_add(1, Relaxed) + 1;
+    if n == 1 || n % 32 == 0 {
+        eprintln!(
+            "diag   refused={n} reason=admission_queue_timeout slot_wait_ms={}",
+            SLOT_WAIT.as_millis()
+        );
     }
 }
 
@@ -316,6 +405,24 @@ mod tests {
         let limits = Limits::new((SPARE + EACH) as u64);
         let _slot = limits.take(10001).unwrap();
         assert!(limits.take_waiting(10002).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn waiting_connections_are_served_in_arrival_order() {
+        let limits = Limits::new((SPARE + EACH) as u64);
+        let slot = limits.take(10001).unwrap();
+        let a = Arc::clone(&limits);
+        let first = tokio::spawn(async move { a.take_waiting(10002).await });
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let b = Arc::clone(&limits);
+        let second = tokio::spawn(async move { b.take_waiting(10003).await });
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        // One place only: the oldest waiter must receive it, not the newer one.
+        drop(slot);
+        let first_slot = first.await.unwrap();
+        assert!(first_slot.is_some());
+        drop(first_slot);
+        assert!(second.await.unwrap().is_some());
     }
 
     #[test]

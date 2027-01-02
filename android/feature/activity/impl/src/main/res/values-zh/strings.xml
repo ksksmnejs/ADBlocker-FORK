@@ -177,4 +177,11 @@
     <string name="feature_activity_filter_this_app">查看此应用的活动</string>
     <string name="feature_activity_view_bundled_exclusions">查看内置排除</string>
     <string name="feature_activity_force_decrypt_added">已将 %1$s 加入 HTTPS 排除</string>
+    <string name="feature_activity_export">导出活动记录</string>
+    <string name="feature_activity_export_note">包含域名与应用包名，外发前请先脱敏。</string>
+    <string name="feature_activity_retest">用当前规则重新测试</string>
+    <string name="feature_activity_rule_detail">规则详情</string>
+    <string name="feature_activity_rule_detail_hint">点击规则查看详情</string>
+    <string name="feature_activity_rule_detail_source">来源</string>
+    <string name="feature_activity_rule_detail_generation">规则代际</string>
 </resources>

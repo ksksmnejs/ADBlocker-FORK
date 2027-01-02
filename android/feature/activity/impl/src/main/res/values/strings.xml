@@ -202,4 +202,11 @@
     <string name="feature_activity_filter_this_app">Show activity for this app</string>
     <string name="feature_activity_view_bundled_exclusions">Built-in exclusions</string>
     <string name="feature_activity_force_decrypt_added">Added %1$s to HTTPS exclusions</string>
+    <string name="feature_activity_export">Export activity</string>
+    <string name="feature_activity_export_note">Contains host names and package names. Redact before sharing.</string>
+    <string name="feature_activity_retest">Recheck with current rules</string>
+    <string name="feature_activity_rule_detail">Rule details</string>
+    <string name="feature_activity_rule_detail_hint">Tap the rule to see details</string>
+    <string name="feature_activity_rule_detail_source">Source</string>
+    <string name="feature_activity_rule_detail_generation">Rules generation</string>
 </resources>
